@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MACROSS ACADEMY — ISY1101 Docker Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0A0A0F;
+  --bg2: #0D1018;
+  --bg3: #111520;
+  --red: #CC1A1A;
+  --red2: #FF3333;
+  --blue: #0D3B6E;
+  --blue2: #1A5FA0;
+  --cyan: #00B4D8;
+  --cyan2: #00D4FF;
+  --gold: #D4A017;
+  --gold2: #FFD04A;
+  --text: #E8E8F0;
+  --text2: #8899BB;
+  --text3: #4A5568;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 16px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ═══ GRID BACKGROUND ═══ */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,180,216,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,180,216,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ═══ SCANLINE OVERLAY ═══ */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  pointer-events:none;
+  z-index:1;
+}
+
+.app { position:relative; z-index:2; }
+
+/* ═══ ANIMATIONS ═══ */
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+@keyframes scanin { from{transform:translateX(-100%);opacity:0} to{transform:translateX(0);opacity:1} }
+@keyframes fadeUp { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+@keyframes borderPulse {
+  0%,100%{border-color:var(--cyan);box-shadow:0 0 8px rgba(0,180,216,0.3)}
+  50%{border-color:var(--red);box-shadow:0 0 8px rgba(204,26,26,0.3)}
+}
+@keyframes blink { 0%,100%{opacity:1} 49%{opacity:1} 50%{opacity:0} 99%{opacity:0} }
+@keyframes slideRight { from{width:0} to{width:100%} }
+@keyframes timerAnim { from{width:100%} to{width:0%} }
+@keyframes glitch {
+  0%{clip-path:inset(0 0 95% 0)} 5%{clip-path:inset(20% 0 60% 0)} 10%{clip-path:inset(50% 0 30% 0)} 15%{clip-path:inset(80% 0 0 0)} 20%,100%{clip-path:inset(0 0 0 0)}
+}
+@keyframes transmit {
+  0%{opacity:0;transform:scale(0.95);filter:blur(4px)}
+  30%{opacity:1;transform:scale(1.02);filter:blur(1px)}
+  60%{transform:scale(1);filter:blur(0)}
+  100%{opacity:1;transform:scale(1);filter:blur(0)}
+}
+@keyframes countup { from{opacity:0;transform:scale(0.5)} to{opacity:1;transform:scale(1)} }
+
+/* ═══ SCREEN SYSTEM ═══ */
+.screen { display:none; min-height:100vh; }
+.screen.active { display:flex; flex-direction:column; }
+
+/* ═══ INTRO SCREEN ═══ */
+#screen-intro {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2rem;
+  position:relative;
+}
+
+.intro-top-bar {
+  position:absolute;
+  top:0; left:0; right:0;
+  height:3px;
+  background: linear-gradient(90deg, var(--red), var(--gold), var(--cyan), var(--blue), var(--red));
+  background-size: 200% 100%;
+  animation: none;
+}
+
+.intro-logo {
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(2rem,6vw,4.5rem);
+  font-weight:900;
+  letter-spacing:0.15em;
+  color:var(--red);
+  text-shadow:0 0 30px rgba(204,26,26,0.6), 0 0 60px rgba(204,26,26,0.3);
+  animation: fadeUp 0.8s ease forwards;
+  line-height:1.1;
+}
+
+.intro-logo span { color:var(--cyan); }
+
+.intro-subtitle {
+  font-family:'Share Tech Mono', monospace;
+  font-size:clamp(0.7rem,2vw,1rem);
+  color:var(--cyan);
+  letter-spacing:0.3em;
+  margin-top:0.5rem;
+  animation: fadeUp 0.8s 0.2s ease forwards both;
+}
+
+.intro-divider {
+  width:300px;
+  height:1px;
+  background: linear-gradient(90deg, transparent, var(--red), var(--gold), var(--red), transparent);
+  margin:2rem auto;
+  animation: fadeUp 0.8s 0.4s ease forwards both;
+}
+
+.intro-desc {
+  max-width:600px;
+  color:var(--text2);
+  font-size:1.05rem;
+  line-height:1.7;
+  animation: fadeUp 0.8s 0.6s ease forwards both;
+  margin-bottom:2.5rem;
+}
+
+.intro-badges {
+  display:flex;
+  gap:1rem;
+  justify-content:center;
+  flex-wrap:wrap;
+  margin-bottom:2.5rem;
+  animation: fadeUp 0.8s 0.8s ease forwards both;
+}
+
+.badge {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.7rem;
+  padding:4px 12px;
+  border:1px solid;
+  letter-spacing:0.15em;
+}
+
+.badge-red { border-color:var(--red); color:var(--red); }
+.badge-cyan { border-color:var(--cyan); color:var(--cyan); }
+.badge-gold { border-color:var(--gold); color:var(--gold); }
+
+.btn-primary {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.85rem;
+  font-weight:700;
+  letter-spacing:0.2em;
+  padding:14px 40px;
+  background:transparent;
+  color:var(--red2);
+  border:2px solid var(--red);
+  clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+  cursor:pointer;
+  transition:all 0.2s;
+  text-transform:uppercase;
+  animation: fadeUp 0.8s 1s ease forwards both;
+  position:relative;
+  overflow:hidden;
+}
+
+.btn-primary::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:var(--red);
+  transform:scaleX(0);
+  transform-origin:left;
+  transition:transform 0.2s;
+}
+
+.btn-primary:hover::before { transform:scaleX(1); }
+.btn-primary:hover { color:#fff; }
+.btn-primary span { position:relative; z-index:1; }
+
+.intro-corner {
+  position:absolute;
+  width:40px; height:40px;
+  border-color:var(--red);
+  border-style:solid;
+  opacity:0.5;
+}
+.intro-corner.tl { top:20px;left:20px;border-width:2px 0 0 2px; }
+.intro-corner.tr { top:20px;right:20px;border-width:2px 2px 0 0; }
+.intro-corner.bl { bottom:20px;left:20px;border-width:0 0 2px 2px; }
+.intro-corner.br { bottom:20px;right:20px;border-width:0 2px 2px 0; }
+
+/* ═══ MAIN APP LAYOUT ═══ */
+#screen-app {
+  flex-direction:row;
+  min-height:100vh;
+}
+
+/* ═══ SIDEBAR ═══ */
+.sidebar {
+  width:260px;
+  min-width:260px;
+  background:var(--bg2);
+  border-right:1px solid rgba(0,180,216,0.2);
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow-y:auto;
+}
+
+.sidebar-header {
+  padding:1.25rem 1rem;
+  border-bottom:1px solid rgba(0,180,216,0.15);
+}
+
+.sidebar-brand {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.75rem;
+  font-weight:700;
+  color:var(--red);
+  letter-spacing:0.2em;
+}
+
+.sidebar-sub {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  color:var(--text3);
+  margin-top:4px;
+  letter-spacing:0.1em;
+}
+
+.progress-wrap {
+  padding:1rem;
+  border-bottom:1px solid rgba(0,180,216,0.1);
+}
+
+.progress-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  color:var(--text2);
+  letter-spacing:0.1em;
+  margin-bottom:6px;
+  display:flex;
+  justify-content:space-between;
+}
+
+.progress-bar {
+  height:4px;
+  background:rgba(0,180,216,0.1);
+  border:1px solid rgba(0,180,216,0.2);
+  position:relative;
+  overflow:hidden;
+}
+
+.progress-fill {
+  height:100%;
+  background:linear-gradient(90deg, var(--cyan), var(--blue2));
+  transition:width 0.6s ease;
+  width:0%;
+  position:relative;
+}
+
+.progress-fill::after {
+  content:'';
+  position:absolute;
+  right:0; top:0; bottom:0;
+  width:20px;
+  background:linear-gradient(90deg, transparent, rgba(0,212,255,0.8));
+}
+
+.nav-list { list-style:none; flex:1; padding:0.5rem 0; }
+
+.nav-item {
+  padding:0;
+  border-bottom:1px solid rgba(0,180,216,0.06);
+}
+
+.nav-btn {
+  width:100%;
+  padding:0.75rem 1rem;
+  background:transparent;
+  border:none;
+  color:var(--text3);
+  font-family:'Rajdhani',sans-serif;
+  font-size:0.85rem;
+  font-weight:600;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  text-align:left;
+  transition:all 0.2s;
+  letter-spacing:0.05em;
+  position:relative;
+}
+
+.nav-btn::before {
+  content:'';
+  position:absolute;
+  left:0; top:0; bottom:0;
+  width:3px;
+  background:var(--cyan);
+  transform:scaleY(0);
+  transition:transform 0.2s;
+}
+
+.nav-btn:hover { color:var(--text2); background:rgba(0,180,216,0.05); }
+.nav-btn.active { color:var(--cyan); background:rgba(0,180,216,0.08); }
+.nav-btn.active::before { transform:scaleY(1); }
+.nav-btn.completed { color:var(--gold); }
+.nav-btn.locked { opacity:0.4; cursor:not-allowed; }
+
+.nav-num {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  color:inherit;
+  min-width:30px;
+  opacity:0.7;
+}
+
+.nav-check {
+  margin-left:auto;
+  font-size:0.8rem;
+  color:var(--gold);
+  opacity:0;
+}
+.nav-btn.completed .nav-check { opacity:1; }
+
+/* ═══ MAIN CONTENT ═══ */
+.main-content {
+  flex:1;
+  padding:2rem;
+  overflow-y:auto;
+  max-width:900px;
+}
+
+/* ═══ MODULE HEADER ═══ */
+.module-header {
+  margin-bottom:2rem;
+  animation: scanin 0.5s ease forwards;
+  border-left:3px solid var(--red);
+  padding-left:1rem;
+}
+
+.module-number {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.7rem;
+  color:var(--red);
+  letter-spacing:0.3em;
+  text-transform:uppercase;
+}
+
+.module-title {
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(1.1rem,2.5vw,1.6rem);
+  font-weight:700;
+  color:var(--text);
+  margin-top:0.25rem;
+  line-height:1.2;
+}
+
+/* ═══ CONTENT CARDS ═══ */
+.content-block {
+  background:var(--bg3);
+  border:1px solid rgba(0,180,216,0.15);
+  border-radius:2px;
+  padding:1.5rem;
+  margin-bottom:1.25rem;
+  animation: fadeUp 0.4s ease forwards;
+  position:relative;
+}
+
+.content-block::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:1px;
+  background:linear-gradient(90deg, var(--cyan), transparent);
+  opacity:0.4;
+}
+
+.block-title {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.8rem;
+  font-weight:700;
+  color:var(--cyan);
+  letter-spacing:0.15em;
+  margin-bottom:1rem;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.block-title::before {
+  content:'◆';
+  font-size:0.6rem;
+  color:var(--red);
+}
+
+.content-text {
+  color:var(--text2);
+  line-height:1.8;
+  font-size:0.95rem;
+}
+
+/* ═══ FEATURE GRID ═══ */
+.feature-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  gap:1rem;
+  margin-top:1rem;
+}
+
+.feature-card {
+  background:var(--bg2);
+  border:1px solid rgba(0,180,216,0.1);
+  padding:1rem;
+  position:relative;
+  animation: borderPulse 4s infinite;
+  animation-delay:var(--delay,0s);
+}
+
+.feature-card::after {
+  content:'';
+  position:absolute;
+  bottom:0; left:0; right:0;
+  height:1px;
+  background:linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity:0.4;
+}
+
+.feature-icon {
+  font-size:1.2rem;
+  color:var(--gold);
+  margin-bottom:0.5rem;
+  font-family:'Share Tech Mono',monospace;
+}
+
+.feature-title {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.7rem;
+  font-weight:700;
+  color:var(--text);
+  letter-spacing:0.1em;
+  margin-bottom:0.4rem;
+}
+
+.feature-desc {
+  font-size:0.8rem;
+  color:var(--text2);
+  line-height:1.6;
+}
+
+/* ═══ COMPARISON TABLE ═══ */
+.compare-table {
+  width:100%;
+  border-collapse:collapse;
+  margin-top:1rem;
+  font-size:0.85rem;
+}
+
+.compare-table th {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.7rem;
+  font-weight:700;
+  letter-spacing:0.1em;
+  padding:0.75rem 1rem;
+  text-align:left;
+  border-bottom:2px solid;
+}
+
+.compare-table th:first-child { color:var(--text2); border-color:var(--text3); }
+.compare-table th:nth-child(2) { color:var(--red); border-color:var(--red); background:rgba(204,26,26,0.08); }
+.compare-table th:nth-child(3) { color:var(--cyan); border-color:var(--cyan); background:rgba(0,180,216,0.08); }
+
+.compare-table td {
+  padding:0.6rem 1rem;
+  border-bottom:1px solid rgba(0,180,216,0.08);
+  color:var(--text2);
+  vertical-align:top;
+}
+
+.compare-table td:nth-child(2) { background:rgba(204,26,26,0.04); }
+.compare-table td:nth-child(3) { background:rgba(0,180,216,0.04); }
+.compare-table tr:hover td { background:rgba(0,180,216,0.05); }
+
+.good { color:#4CAF50; }
+.bad { color:var(--red); }
+
+/* ═══ KEY CONCEPT CARD ═══ */
+.key-concept {
+  border:1px solid var(--gold);
+  background:rgba(212,160,23,0.06);
+  padding:1.25rem 1.5rem;
+  margin:1.25rem 0;
+  position:relative;
+  clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 15px 100%, 0 calc(100% - 15px));
+}
+
+.key-concept::before {
+  content:'► CONCEPTO CLAVE';
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.6rem;
+  color:var(--gold);
+  letter-spacing:0.2em;
+  position:absolute;
+  top:-10px;
+  left:20px;
+  background:var(--bg3);
+  padding:0 8px;
+}
+
+.key-concept p {
+  color:var(--text);
+  font-size:1rem;
+  line-height:1.7;
+  font-style:italic;
+}
+
+/* ═══ REGISTRY CARDS ═══ */
+.registry-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:0.75rem;
+  margin-top:1rem;
+}
+
+.registry-card {
+  background:var(--bg2);
+  border:1px solid rgba(0,180,216,0.15);
+  padding:1rem;
+  text-align:center;
+  transition:all 0.2s;
+}
+
+.registry-card:hover {
+  border-color:var(--cyan);
+  background:rgba(0,180,216,0.08);
+  transform:translateY(-2px);
+}
+
+.registry-name {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.7rem;
+  font-weight:700;
+  color:var(--cyan);
+  letter-spacing:0.1em;
+}
+
+.registry-provider {
+  font-size:0.75rem;
+  color:var(--text2);
+  margin-top:4px;
+}
+
+/* ═══ INDUSTRY CASES ═══ */
+.case-list { display:flex; flex-direction:column; gap:0.75rem; margin-top:1rem; }
+
+.case-item {
+  background:var(--bg2);
+  border:1px solid rgba(0,180,216,0.1);
+  border-left:3px solid var(--gold);
+  padding:1rem 1.25rem;
+  display:flex;
+  gap:1rem;
+  align-items:flex-start;
+}
+
+.case-company {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.7rem;
+  font-weight:700;
+  color:var(--gold);
+  min-width:100px;
+  letter-spacing:0.1em;
+}
+
+.case-desc {
+  font-size:0.85rem;
+  color:var(--text2);
+  line-height:1.6;
+}
+
+/* ═══ EXERCISES ═══ */
+.exercise-section {
+  background:var(--bg2);
+  border:1px solid rgba(204,26,26,0.3);
+  padding:1.5rem;
+  margin-top:1.5rem;
+  position:relative;
+}
+
+.exercise-section::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:2px;
+  background:linear-gradient(90deg, var(--red), transparent);
+}
+
+.exercise-header {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.75rem;
+  font-weight:700;
+  color:var(--red);
+  letter-spacing:0.2em;
+  margin-bottom:1.25rem;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.exercise-header::before { content:'▲'; font-size:0.7rem; }
+
+.mc-options { display:flex; flex-direction:column; gap:0.5rem; margin-top:1rem; }
+
+.mc-option {
+  background:transparent;
+  border:1px solid rgba(0,180,216,0.2);
+  color:var(--text);
+  padding:0.75rem 1rem;
+  cursor:pointer;
+  font-family:'Rajdhani',sans-serif;
+  font-size:0.9rem;
+  font-weight:600;
+  text-align:left;
+  transition:all 0.2s;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  position:relative;
+  overflow:hidden;
+}
+
+.mc-option::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:rgba(0,180,216,0.08);
+  transform:scaleX(0);
+  transform-origin:left;
+  transition:transform 0.2s;
+}
+
+.mc-option:hover::before { transform:scaleX(1); }
+.mc-option:hover { border-color:var(--cyan); }
+.mc-option.correct { border-color:#4CAF50; background:rgba(76,175,80,0.1); color:#4CAF50; }
+.mc-option.wrong { border-color:var(--red); background:rgba(204,26,26,0.1); color:var(--red); }
+.mc-option.disabled { cursor:not-allowed; }
+
+.mc-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.7rem;
+  color:var(--cyan);
+  min-width:20px;
+  position:relative;
+  z-index:1;
+}
+
+.mc-text { position:relative; z-index:1; }
+
+.exercise-feedback {
+  margin-top:0.75rem;
+  padding:0.75rem 1rem;
+  font-size:0.85rem;
+  line-height:1.6;
+  display:none;
+  border-left:3px solid;
+  animation: fadeUp 0.3s ease;
+}
+
+.exercise-feedback.show { display:block; }
+.exercise-feedback.correct-fb { border-color:#4CAF50; color:#4CAF50; background:rgba(76,175,80,0.08); }
+.exercise-feedback.wrong-fb { border-color:var(--red); color:var(--red); background:rgba(204,26,26,0.08); }
+
+.btn-show-answer {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  color:var(--text3);
+  background:transparent;
+  border:1px solid var(--text3);
+  padding:4px 12px;
+  cursor:pointer;
+  letter-spacing:0.1em;
+  margin-top:0.75rem;
+  display:none;
+  transition:all 0.2s;
+}
+
+.btn-show-answer:hover { color:var(--gold); border-color:var(--gold); }
+.btn-show-answer.visible { display:inline-block; }
+
+/* ═══ COMPLETE BUTTON ═══ */
+.btn-complete {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.8rem;
+  font-weight:700;
+  letter-spacing:0.15em;
+  padding:12px 32px;
+  background:transparent;
+  color:var(--cyan);
+  border:2px solid var(--cyan);
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  cursor:pointer;
+  transition:all 0.2s;
+  margin-top:1.5rem;
+  display:block;
+  text-align:center;
+  position:relative;
+  overflow:hidden;
+}
+
+.btn-complete::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:var(--cyan);
+  transform:scaleX(0);
+  transform-origin:left;
+  transition:transform 0.3s;
+}
+
+.btn-complete:hover::before { transform:scaleX(1); }
+.btn-complete:hover { color:var(--bg); }
+.btn-complete span { position:relative; z-index:1; }
+
+/* ═══ TRANSMISSION OVERLAY ═══ */
+.transmission-overlay {
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.85);
+  z-index:1000;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+}
+
+.transmission-overlay.show { display:flex; }
+
+.transmission-box {
+  border:2px solid var(--cyan);
+  padding:2rem 3rem;
+  text-align:center;
+  animation: transmit 0.8s ease forwards;
+  background:var(--bg2);
+  max-width:400px;
+}
+
+.transmission-title {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.7rem;
+  color:var(--red);
+  letter-spacing:0.3em;
+  margin-bottom:1rem;
+  animation: blink 1s infinite;
+}
+
+.transmission-msg {
+  font-family:'Orbitron',sans-serif;
+  font-size:1.1rem;
+  font-weight:700;
+  color:var(--cyan);
+  letter-spacing:0.1em;
+}
+
+.transmission-sub {
+  font-size:0.85rem;
+  color:var(--text2);
+  margin-top:0.5rem;
+  font-family:'Share Tech Mono',monospace;
+}
+
+/* ═══ QUIZ ═══ */
+.quiz-container { max-width:700px; }
+
+.quiz-hud {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:1.5rem;
+  padding:0.75rem 1rem;
+  background:var(--bg2);
+  border:1px solid rgba(0,180,216,0.2);
+}
+
+.quiz-score {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.75rem;
+  font-weight:700;
+  color:var(--gold);
+  letter-spacing:0.1em;
+}
+
+.quiz-qnum {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  color:var(--text2);
+  letter-spacing:0.1em;
+}
+
+.quiz-timer-wrap {
+  width:120px;
+  height:4px;
+  background:rgba(0,180,216,0.2);
+  overflow:hidden;
+}
+
+.quiz-timer-bar {
+  height:100%;
+  background:linear-gradient(90deg, var(--cyan), var(--red));
+  animation: timerAnim 30s linear forwards;
+}
+
+.quiz-question {
+  font-size:1.1rem;
+  font-weight:600;
+  color:var(--text);
+  line-height:1.6;
+  margin-bottom:1.5rem;
+  padding:1.25rem;
+  background:var(--bg3);
+  border-left:3px solid var(--cyan);
+}
+
+.quiz-result {
+  text-align:center;
+  padding:2rem;
+  animation: countup 0.6s ease;
+}
+
+.result-score-big {
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(3rem,8vw,5rem);
+  font-weight:900;
+  line-height:1;
+  margin:1rem 0;
+}
+
+.result-rank {
+  font-family:'Orbitron',sans-serif;
+  font-size:1.5rem;
+  font-weight:700;
+  letter-spacing:0.2em;
+  margin-bottom:0.5rem;
+}
+
+.result-msg {
+  color:var(--text2);
+  font-size:0.9rem;
+  margin-bottom:2rem;
+}
+
+/* ═══ CHALLENGES ═══ */
+.challenge-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:1rem;
+  margin-top:1rem;
+}
+
+.challenge-card {
+  background:var(--bg2);
+  border:1px solid;
+  padding:1.25rem;
+  text-align:center;
+  position:relative;
+  overflow:hidden;
+}
+
+.challenge-card.cadete { border-color:rgba(0,180,216,0.4); }
+.challenge-card.piloto { border-color:var(--gold); }
+.challenge-card.comandante { border-color:var(--red); }
+
+.challenge-rank {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.65rem;
+  font-weight:700;
+  letter-spacing:0.2em;
+  margin-bottom:0.5rem;
+}
+
+.challenge-card.cadete .challenge-rank { color:var(--cyan); }
+.challenge-card.piloto .challenge-rank { color:var(--gold); }
+.challenge-card.comandante .challenge-rank { color:var(--red); }
+
+.challenge-q {
+  font-size:0.8rem;
+  color:var(--text2);
+  line-height:1.6;
+  margin-bottom:1rem;
+}
+
+.btn-challenge {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  padding:6px 14px;
+  background:transparent;
+  border:1px solid;
+  cursor:pointer;
+  letter-spacing:0.1em;
+  transition:all 0.2s;
+}
+
+.challenge-card.cadete .btn-challenge { border-color:var(--cyan); color:var(--cyan); }
+.challenge-card.piloto .btn-challenge { border-color:var(--gold); color:var(--gold); }
+.challenge-card.comandante .btn-challenge { border-color:var(--red); color:var(--red); }
+
+.challenge-answer {
+  display:none;
+  margin-top:0.75rem;
+  font-size:0.78rem;
+  color:var(--text);
+  background:rgba(0,0,0,0.3);
+  padding:0.75rem;
+  border-top:1px solid rgba(0,180,216,0.2);
+  text-align:left;
+  line-height:1.6;
+  animation: fadeUp 0.3s ease;
+}
+
+.challenge-answer.show { display:block; }
+
+/* ═══ FILL BLANK ═══ */
+.fill-blank-exercise { margin-top:1rem; }
+
+.fill-sentence {
+  font-size:0.95rem;
+  color:var(--text);
+  line-height:2;
+  margin-bottom:1rem;
+}
+
+.fill-input {
+  background:rgba(0,180,216,0.05);
+  border:none;
+  border-bottom:2px solid var(--cyan);
+  color:var(--cyan);
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.85rem;
+  padding:2px 8px;
+  width:160px;
+  outline:none;
+  letter-spacing:0.1em;
+  transition:border-color 0.2s;
+}
+
+.fill-input:focus { border-color:var(--gold); }
+.fill-input.correct { border-color:#4CAF50; color:#4CAF50; }
+.fill-input.wrong { border-color:var(--red); color:var(--red); }
+
+.btn-check-fill {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.65rem;
+  padding:6px 16px;
+  background:transparent;
+  border:1px solid var(--cyan);
+  color:var(--cyan);
+  cursor:pointer;
+  letter-spacing:0.1em;
+  transition:all 0.2s;
+  margin-top:0.5rem;
+}
+
+.btn-check-fill:hover { background:rgba(0,180,216,0.1); }
+
+/* ═══ DRAG AND DROP ═══ */
+.dnd-exercise { margin-top:1rem; }
+.dnd-instruction { font-size:0.85rem; color:var(--text2); margin-bottom:1rem; font-family:'Share Tech Mono',monospace; font-size:0.7rem; letter-spacing:0.05em; }
+
+.dnd-areas { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+
+.dnd-source {
+  background:var(--bg);
+  border:1px dashed rgba(0,180,216,0.3);
+  padding:1rem;
+  min-height:120px;
+}
+
+.dnd-target {
+  background:var(--bg);
+  border:1px dashed;
+  padding:1rem;
+  min-height:120px;
+}
+
+.dnd-target.vm-zone { border-color:rgba(204,26,26,0.4); }
+.dnd-target.cont-zone { border-color:rgba(0,180,216,0.4); }
+
+.dnd-zone-label {
+  font-family:'Orbitron',sans-serif;
+  font-size:0.65rem;
+  font-weight:700;
+  letter-spacing:0.15em;
+  margin-bottom:0.5rem;
+}
+
+.dnd-target.vm-zone .dnd-zone-label { color:var(--red); }
+.dnd-target.cont-zone .dnd-zone-label { color:var(--cyan); }
+
+.dnd-chip {
+  display:inline-block;
+  padding:4px 10px;
+  background:var(--bg3);
+  border:1px solid rgba(0,180,216,0.3);
+  color:var(--text2);
+  font-size:0.75rem;
+  font-family:'Share Tech Mono',monospace;
+  cursor:grab;
+  margin:4px;
+  transition:all 0.15s;
+  user-select:none;
+}
+
+.dnd-chip:hover { border-color:var(--gold); color:var(--gold); }
+.dnd-chip.dragging { opacity:0.4; }
+
+.dnd-chip.placed-vm { border-color:rgba(204,26,26,0.5); color:var(--red); background:rgba(204,26,26,0.08); }
+.dnd-chip.placed-cont { border-color:rgba(0,180,216,0.5); color:var(--cyan); background:rgba(0,180,216,0.08); }
+.dnd-chip.correct-place { border-color:#4CAF50; color:#4CAF50; }
+.dnd-chip.wrong-place { border-color:var(--red); }
+
+/* ═══ FINAL SCREEN ═══ */
+#screen-final {
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2rem;
+}
+
+.final-content { max-width:600px; animation: fadeUp 0.8s ease; }
+
+.final-badge {
+  width:120px; height:120px;
+  border:3px solid;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 auto 1.5rem;
+  font-family:'Orbitron',sans-serif;
+  font-size:0.8rem;
+  font-weight:700;
+  letter-spacing:0.1em;
+  flex-direction:column;
+  gap:4px;
+}
+
+.final-badge .rank-sym { font-size:2rem; }
+
+/* ═══ RESPONSIVE ═══ */
+@media (max-width:768px) {
+  #screen-app { flex-direction:column; }
+  .sidebar { width:100%; min-width:100%; height:auto; position:static; }
+  .nav-list { display:flex; overflow-x:auto; gap:0; padding:0; flex-wrap:nowrap; }
+  .nav-item { border-bottom:none; border-right:1px solid rgba(0,180,216,0.06); white-space:nowrap; }
+  .nav-btn { font-size:0.7rem; padding:0.5rem 0.75rem; }
+  .nav-num { display:none; }
+  .main-content { padding:1rem; }
+  .compare-table { font-size:0.75rem; }
+  .challenge-grid { grid-template-columns:1fr; }
+  .dnd-areas { grid-template-columns:1fr; }
+  .feature-grid { grid-template-columns:1fr 1fr; }
+}
+
+/* ═══ TERMINAL CURSOR ═══ */
+.cursor { display:inline-block; width:8px; height:1em; background:var(--cyan); animation:blink 1s step-end infinite; vertical-align:text-bottom; }
+
+/* ═══ STAT ROW ═══ */
+.stat-row { display:flex; gap:1rem; flex-wrap:wrap; margin-top:1rem; }
+
+.stat-item {
+  background:var(--bg2);
+  border:1px solid rgba(0,180,216,0.15);
+  padding:0.75rem 1rem;
+  flex:1;
+  min-width:100px;
+  text-align:center;
+}
+
+.stat-value {
+  font-family:'Orbitron',sans-serif;
+  font-size:1.5rem;
+  font-weight:700;
+  color:var(--cyan);
+  display:block;
+  line-height:1;
+}
+
+.stat-label {
+  font-family:'Share Tech Mono',monospace;
+  font-size:0.6rem;
+  color:var(--text2);
+  letter-spacing:0.1em;
+  margin-top:4px;
+  display:block;
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══════ INTRO SCREEN ═══════ -->
+<section id="screen-intro" class="screen active">
+  <div class="intro-top-bar"></div>
+  <div class="intro-corner tl"></div>
+  <div class="intro-corner tr"></div>
+  <div class="intro-corner bl"></div>
+  <div class="intro-corner br"></div>
+
+  <div class="intro-logo">MACROSS<br><span>ACADEMY</span></div>
+  <div class="intro-subtitle">◆ PROTOCOLO DE ENTRENAMIENTO ISY1101 ◆</div>
+  <div class="intro-divider"></div>
+  <p class="intro-desc">
+    Bienvenido, Cadete. Esta misión te preparará en los fundamentos de <strong style="color:var(--cyan)">Docker y Contenedores</strong> dentro del entorno DevOps. Completa los 9 módulos, supera los ejercicios y obtén tu rango de combate.
+  </p>
+  <div class="intro-badges">
+    <span class="badge badge-red">▲ 9 MÓDULOS</span>
+    <span class="badge badge-cyan">◆ EJERCICIOS INTERACTIVOS</span>
+    <span class="badge badge-gold">⬡ QUIZ FINAL</span>
+    <span class="badge badge-red">► ISY1101 DEVOPS</span>
+  </div>
+  <button class="btn-primary" onclick="startApp()"><span>► INICIAR ENTRENAMIENTO</span></button>
+</section>
+
+<!-- ═══════ APP SCREEN ═══════ -->
+<section id="screen-app" class="screen">
+
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">MACROSS ACADEMY</div>
+      <div class="sidebar-sub">ISY1101 — HERRAMIENTAS DEVOPS</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>PROGRESO MISIÓN</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+    <ul class="nav-list" id="nav-list">
+      <li class="nav-item"><button class="nav-btn active" data-mod="0" onclick="goModule(0)"><span class="nav-num">SYS-01</span>Contenedores en DevOps<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="1" onclick="goModule(1)"><span class="nav-num">SYS-02</span>Antes de Contenedores<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="2" onclick="goModule(2)"><span class="nav-num">SYS-03</span>¿Qué es un Contenedor?<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="3" onclick="goModule(3)"><span class="nav-num">SYS-04</span>VMs vs Contenedores<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="4" onclick="goModule(4)"><span class="nav-num">SYS-05</span>¿Qué es Docker?<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="5" onclick="goModule(5)"><span class="nav-num">SYS-06</span>Imagen Docker<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="6" onclick="goModule(6)"><span class="nav-num">SYS-07</span>Container Registry<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="7" onclick="goModule(7)"><span class="nav-num">SYS-08</span>Casos Industriales<span class="nav-check">✦</span></button></li>
+      <li class="nav-item"><button class="nav-btn locked" data-mod="8" onclick="goModule(8)"><span class="nav-num">SYS-09</span>Quiz Final<span class="nav-check">✦</span></button></li>
+    </ul>
+  </nav>
+
+  <main class="main-content" id="main-content">
+    <!-- content injected by JS -->
+  </main>
+
+</section>
+
+<!-- ═══════ FINAL SCREEN ═══════ -->
+<section id="screen-final" class="screen">
+  <div class="final-content">
+    <div class="final-badge" id="final-badge">
+      <span class="rank-sym">⬡</span>
+      <span id="final-rank-text">CADETE</span>
+    </div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--gold);letter-spacing:0.3em;margin-bottom:0.5rem;">MISIÓN COMPLETADA</div>
+    <div class="result-score-big" id="final-score-big" style="color:var(--cyan)">5/5</div>
+    <div class="result-rank" id="final-rank-label" style="color:var(--gold)">RANGO: ALMIRANTE</div>
+    <p class="result-msg" id="final-msg">Rendimiento excepcional. La Flota de Macross está orgullosa.</p>
+    <button class="btn-primary" onclick="restartApp()" style="margin:0 auto;display:block"><span>◄ REINICIAR MISIÓN</span></button>
+  </div>
+</section>
+
+</div>
+
+<!-- ═══════ TRANSMISSION OVERLAY ═══════ -->
+<div class="transmission-overlay" id="transmission-overlay">
+  <div class="transmission-box">
+    <div class="transmission-title">■ TRANSMISIÓN INTERCEPTADA ■</div>
+    <div class="transmission-msg" id="transmission-msg">MÓDULO DESBLOQUEADO</div>
+    <div class="transmission-sub" id="transmission-sub">SYS-02 // ANTES DE CONTENEDORES</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+const TOTAL_MODULES = 9;
+let state = {
+  currentModule: 0,
+  completed: [],
+  quizScore: 0,
+  quizCurrent: 0,
+  exerciseAttempts: {},
+  quizAnswered: [],
+  timerInterval: null
+};
+
+function loadState() {
+  const saved = localStorage.getItem('macross_state');
+  if (saved) {
+    const s = JSON.parse(saved);
+    state.completed = s.completed || [];
+    state.quizScore = s.quizScore || 0;
+  }
+}
+
+function saveState() {
+  localStorage.setItem('macross_state', JSON.stringify({
+    completed: state.completed,
+    quizScore: state.quizScore
+  }));
+}
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════
+function startApp() {
+  loadState();
+  document.getElementById('screen-intro').classList.remove('active');
+  document.getElementById('screen-app').classList.add('active');
+  updateNav();
+  renderModule(state.currentModule);
+}
+
+function goModule(idx) {
+  const navBtns = document.querySelectorAll('.nav-btn');
+  if (navBtns[idx].classList.contains('locked')) return;
+  state.currentModule = idx;
+  updateNav();
+  renderModule(idx);
+  if (window.innerWidth <= 768) {
+    document.querySelector('.main-content').scrollIntoView({behavior:'smooth'});
+  }
+}
+
+function updateNav() {
+  const navBtns = document.querySelectorAll('.nav-btn');
+  const maxUnlocked = state.completed.length;
+  navBtns.forEach((btn, i) => {
+    btn.classList.remove('active','completed','locked');
+    if (i === state.currentModule) btn.classList.add('active');
+    if (state.completed.includes(i)) btn.classList.add('completed');
+    if (i > maxUnlocked && !state.completed.includes(i)) btn.classList.add('locked');
+  });
+  const pct = Math.round((state.completed.length / (TOTAL_MODULES - 1)) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+function completeModule(idx) {
+  if (!state.completed.includes(idx)) {
+    state.completed.push(idx);
+    saveState();
+  }
+  const next = idx + 1;
+  if (next < TOTAL_MODULES) {
+    showTransmission(next, () => {
+      updateNav();
+      state.currentModule = next;
+      renderModule(next);
+    });
+  } else {
+    updateNav();
+  }
+}
+
+function showTransmission(nextMod, cb) {
+  const names = ['SYS-01','SYS-02','SYS-03','SYS-04','SYS-05','SYS-06','SYS-07','SYS-08','SYS-09 — QUIZ FINAL'];
+  const overlay = document.getElementById('transmission-overlay');
+  document.getElementById('transmission-sub').textContent = names[nextMod] + ' DESBLOQUEADO';
+  overlay.classList.add('show');
+  setTimeout(() => {
+    overlay.classList.remove('show');
+    if (cb) cb();
+  }, 2200);
+}
+
+function restartApp() {
+  state = { currentModule:0, completed:[], quizScore:0, quizCurrent:0, exerciseAttempts:{}, quizAnswered:[], timerInterval:null };
+  localStorage.removeItem('macross_state');
+  document.getElementById('screen-final').classList.remove('active');
+  document.getElementById('screen-intro').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+// MODULE DATA
+// ═══════════════════════════════════════════════════════
+const modules = [
+
+// ── MOD 0 ──────────────────────────────────────────────
+{
+  number:'SYS-01',
+  title:'¿Por qué hablamos de contenedores en DevOps?',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">MISIÓN CONTEXTUAL</div>
+      <p class="content-text">En DevOps, la colaboración entre desarrollo y operaciones es crítica. Los contenedores simplifican y agilizan el ciclo de vida del software, permitiendo empaquetar una aplicación con TODO lo que necesita para ejecutarse de forma consistente en cualquier entorno.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card" style="--delay:0s">
+        <div class="feature-icon">◆</div>
+        <div class="feature-title">CONSISTENCIA</div>
+        <div class="feature-desc">La app se ejecuta igual en dev, staging y producción. Sin sorpresas al desplegar.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.5s">
+        <div class="feature-icon">▲</div>
+        <div class="feature-title">EFICIENCIA</div>
+        <div class="feature-desc">Comparten el kernel del SO anfitrión, consumiendo menos recursos que VMs tradicionales.</div>
+      </div>
+      <div class="feature-card" style="--delay:1s">
+        <div class="feature-icon">►</div>
+        <div class="feature-title">DESPLIEGUE RÁPIDO</div>
+        <div class="feature-desc">Ciclos de build-test-deploy acelerados. Entrega continua más eficiente.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.5s">
+        <div class="feature-icon">⬡</div>
+        <div class="feature-title">ESCALABILIDAD</div>
+        <div class="feature-desc">Escala hacia arriba o abajo según demanda. Perfecto para microservicios.</div>
+      </div>
+      <div class="feature-card" style="--delay:2s">
+        <div class="feature-icon">◆</div>
+        <div class="feature-title">AUTOMATIZACIÓN</div>
+        <div class="feature-desc">Integración perfecta con pipelines CI/CD. Automatiza build, test y deploy.</div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>Un contenedor empaqueta el código, las dependencias y la configuración de una aplicación para que se ejecute de manera consistente en <em>cualquier</em> entorno. Esto es el núcleo del valor de los contenedores en DevOps.</p>
+    </div>
+    ${renderExerciseMC(0, '¿Cuál es el principal beneficio de los contenedores en un pipeline DevOps?', [
+      {text:'Requieren menos líneas de código fuente', correct:false},
+      {text:'Garantizan consistencia entre entornos de desarrollo y producción', correct:true},
+      {text:'Eliminan la necesidad de pruebas unitarias', correct:false},
+      {text:'Solo funcionan en servidores Linux', correct:false}
+    ])}
+    ${renderChallenges(0)}
+  `
+},
+
+// ── MOD 1 ──────────────────────────────────────────────
+{
+  number:'SYS-02',
+  title:'¿Qué problema existía antes de los contenedores?',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">REGISTRO HISTÓRICO</div>
+      <p class="content-text">Antes de los contenedores, el problema principal era la <strong style="color:var(--red)">inconsistencia en los entornos</strong> y el <strong style="color:var(--red)">conflicto de dependencias</strong>. La solución predominante eran las máquinas virtuales, pero estas consumían enormes recursos.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card" style="--delay:0s">
+        <div class="feature-icon" style="color:var(--red)">▲</div>
+        <div class="feature-title">INCONSISTENCIA</div>
+        <div class="feature-desc">La app funcionaba en desarrollo pero fallaba en producción por diferencias de configuración.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.5s">
+        <div class="feature-icon" style="color:var(--red)">◆</div>
+        <div class="feature-title">CONFLICTOS</div>
+        <div class="feature-desc">App A necesitaba Python 2.7, App B necesitaba Python 3.8. Imposible en el mismo servidor sin conflictos.</div>
+      </div>
+      <div class="feature-card" style="--delay:1s">
+        <div class="feature-icon" style="color:var(--red)">►</div>
+        <div class="feature-title">DESPERDICIO</div>
+        <div class="feature-desc">Una VM por aplicación. Cada VM con su propio SO completo. Alto consumo de RAM y disco.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.5s">
+        <div class="feature-icon" style="color:var(--red)">⬡</div>
+        <div class="feature-title">SETUP LENTO</div>
+        <div class="feature-desc">Configurar un nuevo servidor tomaba horas o días: OS + dependencias + configuraciones.</div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>El clásico problema <em>"en mi máquina funciona"</em> surgía porque cada entorno tenía versiones distintas de librerías, variables de entorno y configuraciones del sistema operativo.</p>
+    </div>
+    ${renderExerciseFill(1, [
+      {sentence:'El conflicto que ocurre cuando dos apps requieren versiones incompatibles de una librería se llama conflicto de <input class="fill-input" data-ans="dependencias"> .', answer:'dependencias'},
+      {sentence:'Antes de los contenedores, se usaba una <input class="fill-input" data-ans="maquina virtual"> por aplicación para aislarlas.', answer:'maquina virtual'}
+    ])}
+    ${renderChallenges(1)}
+  `
+},
+
+// ── MOD 2 ──────────────────────────────────────────────
+{
+  number:'SYS-03',
+  title:'¿Qué es un contenedor?',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">DEFINICIÓN DE UNIDAD</div>
+      <p class="content-text">Un contenedor Docker es una <strong style="color:var(--cyan)">unidad de software ejecutable, estandarizada y ligera</strong> que empaqueta una aplicación con todo lo necesario para funcionar: código, dependencias y bibliotecas. Aísla la aplicación del SO anfitrión y de otros contenedores.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card" style="--delay:0s">
+        <div class="feature-icon">◆</div>
+        <div class="feature-title">AISLAMIENTO</div>
+        <div class="feature-desc">Propio sistema de archivos, red y espacio de proceso. Comparte solo el kernel del host.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.3s">
+        <div class="feature-icon">►</div>
+        <div class="feature-title">PORTABILIDAD</div>
+        <div class="feature-desc">Incluye todas las dependencias. Funciona igual en dev, test y producción.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.6s">
+        <div class="feature-icon">▲</div>
+        <div class="feature-title">ENCAPSULAMIENTO</div>
+        <div class="feature-desc">Agrupa código, librerías, herramientas y configuración en una unidad coherente.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.9s">
+        <div class="feature-icon">⬡</div>
+        <div class="feature-title">INSTANCIA</div>
+        <div class="feature-desc">Es una instancia en ejecución de una imagen Docker (la plantilla).</div>
+      </div>
+      <div class="feature-card" style="--delay:1.2s">
+        <div class="feature-icon">◆</div>
+        <div class="feature-title">FLEXIBILIDAD</div>
+        <div class="feature-desc">Se crean, detienen, mueven y eliminan fácilmente. Ideal para iteración rápida.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.5s">
+        <div class="feature-icon">►</div>
+        <div class="feature-title">EFICIENCIA</div>
+        <div class="feature-desc">Más ligeros y compactos que VMs. Aprovechan mejor el hardware disponible.</div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-item"><span class="stat-value">~ms</span><span class="stat-label">ARRANQUE</span></div>
+      <div class="stat-item"><span class="stat-value">MB</span><span class="stat-label">TAMAÑO TÍPICO</span></div>
+      <div class="stat-item"><span class="stat-value">1</span><span class="stat-label">KERNEL COMPARTIDO</span></div>
+      <div class="stat-item"><span class="stat-value">N</span><span class="stat-label">CONTENEDORES/HOST</span></div>
+    </div>
+    <div class="key-concept">
+      <p>Un contenedor NO es una máquina virtual. Comparte el kernel del sistema operativo anfitrión, por eso arranca en milisegundos y ocupa megabytes en lugar de gigabytes.</p>
+    </div>
+    ${renderExerciseMC(2, '¿Qué elemento comparte un contenedor con el sistema operativo anfitrión?', [
+      {text:'El sistema de archivos completo', correct:false},
+      {text:'El kernel del SO', correct:true},
+      {text:'La memoria RAM virtual', correct:false},
+      {text:'El entorno gráfico', correct:false}
+    ])}
+    ${renderChallenges(2)}
+  `
+},
+
+// ── MOD 3 ──────────────────────────────────────────────
+{
+  number:'SYS-04',
+  title:'Máquinas Virtuales vs Contenedores',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">ANÁLISIS COMPARATIVO</div>
+      <p class="content-text">Las VMs y los contenedores resuelven el mismo problema de aislamiento, pero con arquitecturas radicalmente distintas. Comprender estas diferencias es fundamental para elegir la herramienta correcta.</p>
+    </div>
+    <div class="content-block">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>CARACTERÍSTICA</th>
+            <th>▲ MÁQUINA VIRTUAL</th>
+            <th>◆ CONTENEDOR</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Tecnología base</td><td>Hypervisor (KVM, VMware, Hyper-V)</td><td class="good">Kernel del host compartido</td></tr>
+          <tr><td>Sistema Operativo</td><td class="bad">SO completo por instancia</td><td class="good">Sin SO completo interno</td></tr>
+          <tr><td>Tiempo de arranque</td><td class="bad">Minutos</td><td class="good">Milisegundos</td></tr>
+          <tr><td>Consumo de RAM</td><td class="bad">Alto (GB)</td><td class="good">Bajo (MB)</td></tr>
+          <tr><td>Tamaño en disco</td><td class="bad">Gigabytes</td><td class="good">Megabytes</td></tr>
+          <tr><td>Portabilidad</td><td>Media</td><td class="good">Alta — cualquier entorno</td></tr>
+          <tr><td>Densidad por servidor</td><td class="bad">Baja</td><td class="good">Alta</td></tr>
+          <tr><td>Ideal para</td><td>Sistemas legacy, monolitos, escritorios virtualizados</td><td class="good">Microservicios, DevOps, CI/CD</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="key-concept">
+      <p>Los contenedores usan menos recursos → mayor densidad por servidor. Migración y despliegue más rápido. Perfectos para microservicios y DevOps moderno.</p>
+    </div>
+    ${renderExerciseDnD(3)}
+    ${renderChallenges(3)}
+  `
+},
+
+// ── MOD 4 ──────────────────────────────────────────────
+{
+  number:'SYS-05',
+  title:'¿Qué es Docker y por qué contenerizar?',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">PLATAFORMA DE COMBATE</div>
+      <p class="content-text">Docker es la <strong style="color:var(--cyan)">plataforma líder de contenedorización</strong> que permite empaquetar aplicaciones en contenedores. Cada contenedor incluye código, dependencias, librerías, configuración y el runtime necesario.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card" style="--delay:0s">
+        <div class="feature-icon">◆</div>
+        <div class="feature-title">PORTABILIDAD TOTAL</div>
+        <div class="feature-desc">Funciona igual en tu laptop, en AWS EC2, en ECS, en EKS, en GCP. "Build once, run anywhere."</div>
+      </div>
+      <div class="feature-card" style="--delay:0.4s">
+        <div class="feature-icon">►</div>
+        <div class="feature-title">CI/CD NATIVO</div>
+        <div class="feature-desc">Facilita la integración y entrega continua. Las imágenes son el artefacto inmutable del pipeline.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.8s">
+        <div class="feature-icon">▲</div>
+        <div class="feature-title">VERSIONADO</div>
+        <div class="feature-desc">Cada imagen tiene tags de versión. Rollback instantáneo a cualquier versión anterior.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.2s">
+        <div class="feature-icon">⬡</div>
+        <div class="feature-title">ESCALABILIDAD</div>
+        <div class="feature-desc">Escala horizontalmente con facilidad. Añade instancias en segundos con orquestadores como Kubernetes.</div>
+      </div>
+    </div>
+    <div class="content-block">
+      <div class="block-title">CASOS DE USO OPERATIVOS</div>
+      <div class="case-list">
+        <div class="case-item"><div class="case-company">MICROSERVICIOS</div><div class="case-desc">Cada servicio como contenedor independiente. Despliegue, escalado y actualización sin afectar los demás.</div></div>
+        <div class="case-item"><div class="case-company">APIs</div><div class="case-desc">Backend APIs empaquetadas con todas sus dependencias. Consistencia garantizada en cualquier servidor.</div></div>
+        <div class="case-item"><div class="case-company">TESTING</div><div class="case-desc">Entornos de prueba reproducibles y descartables. Crea un entorno limpio por cada ejecución de tests.</div></div>
+        <div class="case-item"><div class="case-company">FRONTENDS</div><div class="case-desc">Aplicaciones web estáticas servidas desde contenedores Nginx o Node. Despliegue uniforme.</div></div>
+        <div class="case-item"><div class="case-company">BACKENDS</div><div class="case-desc">Spring Boot, Node.js, FastAPI, Django — cualquier framework empaquetado y listo para producción.</div></div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>Docker no inventó los contenedores, pero democratizó su uso. Antes eran una tecnología compleja de Linux (LXC, namespaces, cgroups). Docker los hizo accesibles para todos los desarrolladores.</p>
+    </div>
+    ${renderExerciseMC(4, '¿Qué ventaja ofrece el versionado por imágenes Docker en un pipeline CI/CD?', [
+      {text:'Permite comprimir el código fuente automáticamente', correct:false},
+      {text:'Permite hacer rollback instantáneo a una versión anterior', correct:true},
+      {text:'Elimina la necesidad de repositorios Git', correct:false},
+      {text:'Aumenta la velocidad de ejecución del código', correct:false}
+    ])}
+    ${renderChallenges(4)}
+  `
+},
+
+// ── MOD 5 ──────────────────────────────────────────────
+{
+  number:'SYS-06',
+  title:'¿Qué es una Imagen Docker?',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">PLANTILLA DE OPERACIONES</div>
+      <p class="content-text">Una imagen Docker es una <strong style="color:var(--gold)">plantilla de solo lectura</strong> que contiene todo lo necesario para ejecutar una aplicación en un contenedor. Es como un molde del que se crean instancias (contenedores) en ejecución.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card" style="--delay:0s">
+        <div class="feature-icon" style="color:var(--gold)">◆</div>
+        <div class="feature-title">INMUTABLE</div>
+        <div class="feature-desc">Una imagen no se modifica. Para cambiar, se crea una nueva versión. Garantiza reproducibilidad.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.4s">
+        <div class="feature-icon" style="color:var(--gold)">►</div>
+        <div class="feature-title">COMPLETA</div>
+        <div class="feature-desc">Incluye código, variables de entorno, archivos de configuración, dependencias y herramientas del sistema.</div>
+      </div>
+      <div class="feature-card" style="--delay:0.8s">
+        <div class="feature-icon" style="color:var(--gold)">▲</div>
+        <div class="feature-title">PORTÁTIL</div>
+        <div class="feature-desc">Independiente del sistema host. Transferible entre servidores, laptops y plataformas cloud.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.2s">
+        <div class="feature-icon" style="color:var(--gold)">⬡</div>
+        <div class="feature-title">LIGERA</div>
+        <div class="feature-desc">Sin SO completo. Comparte el kernel del host. Mucho más pequeña que una imagen de VM.</div>
+      </div>
+      <div class="feature-card" style="--delay:1.6s">
+        <div class="feature-icon" style="color:var(--gold)">◆</div>
+        <div class="feature-title">REPRODUCIBLE</div>
+        <div class="feature-desc">De una imagen se crean N contenedores idénticos. Consistencia total entre entornos.</div>
+      </div>
+    </div>
+    <div class="content-block">
+      <div class="block-title">RELACIÓN IMAGEN → CONTENEDOR</div>
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:1rem 0;">
+        <div style="background:rgba(212,160,23,0.1);border:1px solid var(--gold);padding:1rem 1.5rem;text-align:center;flex:1;min-width:120px">
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.65rem;font-weight:700;color:var(--gold);letter-spacing:0.1em">IMAGEN DOCKER</div>
+          <div style="font-size:0.75rem;color:var(--text2);margin-top:4px">Plantilla inmutable<br>Solo lectura</div>
+        </div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:1.5rem;color:var(--cyan)">→</div>
+        <div style="display:flex;gap:0.5rem;flex:2;flex-wrap:wrap">
+          ${[1,2,3].map(n=>`<div style="background:rgba(0,180,216,0.1);border:1px solid var(--cyan);padding:0.75rem 1rem;text-align:center;flex:1;min-width:80px"><div style="font-family:'Orbitron',sans-serif;font-size:0.6rem;font-weight:700;color:var(--cyan)">CONTENEDOR ${n}</div><div style="font-size:0.7rem;color:var(--text2);margin-top:4px">En ejecución</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>Relación: <strong style="color:var(--gold)">Imagen</strong> es al <strong style="color:var(--gold)">Contenedor</strong> como una <em>clase</em> es a una <em>instancia</em> en programación orientada a objetos. La imagen define, el contenedor ejecuta.</p>
+    </div>
+    ${renderExerciseFill(5, [
+      {sentence:'Una imagen Docker es una plantilla de solo <input class="fill-input" data-ans="lectura"> que define cómo se ejecuta la aplicación.', answer:'lectura'},
+      {sentence:'Para modificar una imagen Docker, se debe crear una nueva <input class="fill-input" data-ans="version"> .', answer:'version'}
+    ])}
+    ${renderChallenges(5)}
+  `
+},
+
+// ── MOD 6 ──────────────────────────────────────────────
+{
+  number:'SYS-07',
+  title:'Container Registry — Almacenamiento de Imágenes',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">BASE DE OPERACIONES CENTRAL</div>
+      <p class="content-text">Un <strong style="color:var(--cyan)">Container Registry</strong> es un repositorio donde se almacenan, versionan y distribuyen las imágenes Docker. Es la infraestructura central para gestionar imágenes en producción y pipelines CI/CD.</p>
+    </div>
+    <div class="registry-grid">
+      <div class="registry-card">
+        <div class="registry-name">DOCKER HUB</div>
+        <div class="registry-provider">Docker Inc. · Público</div>
+        <div style="font-size:0.7rem;color:var(--text3);margin-top:6px">Más popular. Millones de imágenes públicas. Estándar de la industria.</div>
+      </div>
+      <div class="registry-card">
+        <div class="registry-name">GITHUB CR</div>
+        <div class="registry-provider">GitHub · Integrado</div>
+        <div style="font-size:0.7rem;color:var(--text3);margin-top:6px">Nativo en GitHub Actions. Integración perfecta con repos de código.</div>
+      </div>
+      <div class="registry-card">
+        <div class="registry-name">GOOGLE GCR</div>
+        <div class="registry-provider">Google Cloud</div>
+        <div style="font-size:0.7rem;color:var(--text3);margin-top:6px">Optimizado para GKE y servicios de Google Cloud Platform.</div>
+      </div>
+      <div class="registry-card">
+        <div class="registry-name">AZURE ACR</div>
+        <div class="registry-provider">Microsoft Azure</div>
+        <div style="font-size:0.7rem;color:var(--text3);margin-top:6px">Integrado con AKS y servicios Azure. Control de acceso por AAD.</div>
+      </div>
+      <div class="registry-card">
+        <div class="registry-name">AWS ECR</div>
+        <div class="registry-provider">Amazon Web Services</div>
+        <div style="font-size:0.7rem;color:var(--text3);margin-top:6px">Nativo para ECS y EKS. Integrado con IAM para permisos.</div>
+      </div>
+    </div>
+    <div class="content-block">
+      <div class="block-title">CARACTERÍSTICAS OPERATIVAS</div>
+      <div class="feature-grid">
+        <div class="feature-card" style="--delay:0s"><div class="feature-icon">◆</div><div class="feature-title">VERSIONADO</div><div class="feature-desc">Cada repositorio almacena múltiples versiones (tags) de la misma imagen. v1.0, v2.0, latest...</div></div>
+        <div class="feature-card" style="--delay:0.5s"><div class="feature-icon">►</div><div class="feature-title">CONTROL DE ACCESO</div><div class="feature-desc">Define quién puede push/pull imágenes. Equipos, roles, permisos granulares.</div></div>
+        <div class="feature-card" style="--delay:1s"><div class="feature-icon">▲</div><div class="feature-title">CI/CD INTEGRADO</div><div class="feature-desc">El pipeline automáticamente hace push de la nueva imagen tras un build exitoso.</div></div>
+        <div class="feature-card" style="--delay:1.5s"><div class="feature-icon">⬡</div><div class="feature-title">DISTRIBUCIÓN RÁPIDA</div><div class="feature-desc">Optimización de capas (layers). Descarga solo las capas nuevas, no la imagen completa.</div></div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>El flujo típico: Desarrollador hace <code style="color:var(--cyan)">docker push</code> → Registry almacena la imagen → Servidor de producción hace <code style="color:var(--cyan)">docker pull</code> → Se crea el contenedor. Este ciclo se automatiza en el pipeline CI/CD.</p>
+    </div>
+    ${renderExerciseMC(6, '¿Qué es un Container Registry?', [
+      {text:'Un servidor donde se ejecutan los contenedores en producción', correct:false},
+      {text:'Un repositorio donde se almacenan y distribuyen imágenes Docker versionadas', correct:true},
+      {text:'Una herramienta de monitoreo de contenedores en tiempo real', correct:false},
+      {text:'Un tipo especial de contenedor para bases de datos', correct:false}
+    ])}
+    ${renderChallenges(6)}
+  `
+},
+
+// ── MOD 7 ──────────────────────────────────────────────
+{
+  number:'SYS-08',
+  title:'Casos Reales de la Industria',
+  render: () => `
+    <div class="content-block">
+      <div class="block-title">INTELIGENCIA DE CAMPO</div>
+      <p class="content-text">Docker no es solo teoría. Las empresas más grandes del mundo dependen de contenedores para servir miles de millones de usuarios cada día. Estos son los casos documentados por la industria.</p>
+    </div>
+    <div class="case-list">
+      <div class="case-item">
+        <div class="case-company">NETFLIX</div>
+        <div class="case-desc">Utiliza contenedores Docker para administrar y escalar eficientemente su amplia gama de microservicios. Gestiona la inmensa carga de trabajo de streaming a más de 200 millones de usuarios globales. Los contenedores permiten despliegues independientes de cada servicio sin interrumpir la plataforma.</div>
+      </div>
+      <div class="case-item">
+        <div class="case-company">PAYPAL</div>
+        <div class="case-desc">Emplea Docker para uniformizar sus entornos de desarrollo, pruebas y producción. Garantiza que el código funcione de la misma manera en todas las etapas del ciclo de vida del software, reduciendo bugs por diferencias de entorno.</div>
+      </div>
+      <div class="case-item">
+        <div class="case-company">GOOGLE</div>
+        <div class="case-desc">Pionero en contenedores con su tecnología interna Borg (precursora de Kubernetes). Ofrece Google Kubernetes Engine (GKE) como servicio gestionado. Google ejecuta prácticamente todos sus servicios en contenedores.</div>
+      </div>
+      <div class="case-item">
+        <div class="case-company">AWS</div>
+        <div class="case-desc">Amazon Elastic Container Service (ECS) y Elastic Kubernetes Service (EKS) son servicios de primera clase en AWS. Miles de empresas ejecutan sus cargas productivas en contenedores sobre infraestructura de Amazon.</div>
+      </div>
+      <div class="case-item">
+        <div class="case-company">MICROSOFT</div>
+        <div class="case-desc">Azure Kubernetes Service (AKS) y Azure Container Registry (ACR) son pilares del ecosistema Azure. Microsoft integró Docker en Windows y Visual Studio, democratizando el acceso a contenedores para desarrolladores .NET.</div>
+      </div>
+      <div class="case-item">
+        <div class="case-company">EMPRESAS</div>
+        <div class="case-desc">Desde startups hasta corporaciones, usan Docker para: acelerar el desarrollo (entornos locales = producción), implementar arquitecturas de microservicios, garantizar portabilidad entre clouds, y automatizar pipelines CI/CD completos.</div>
+      </div>
+    </div>
+    <div class="key-concept">
+      <p>Docker es una herramienta fundamental en la modernización de la infraestructura tecnológica industrial. No es una tendencia pasajera: es la base de cómo se construye y despliega software en el mundo actual.</p>
+    </div>
+    ${renderExerciseMC(7, '¿Por qué Netflix usa contenedores Docker en su plataforma?', [
+      {text:'Para reducir los costos de licencias de software', correct:false},
+      {text:'Para administrar y escalar eficientemente sus microservicios y manejar millones de usuarios', correct:true},
+      {text:'Porque Docker es el único sistema compatible con streaming de video', correct:false},
+      {text:'Para almacenar los archivos de video en contenedores', correct:false}
+    ])}
+    ${renderChallenges(7)}
+  `
+},
+
+// ── MOD 8: QUIZ ─────────────────────────────────────────
+{
+  number:'SYS-09',
+  title:'Quiz Final de Repaso',
+  render: () => renderQuiz()
+}
+
+];
+
+// ═══════════════════════════════════════════════════════
+// RENDER HELPERS
+// ═══════════════════════════════════════════════════════
+
+function renderExerciseMC(modIdx, question, options) {
+  const optHtml = options.map((o,i) => {
+    const labels = ['A','B','C','D'];
+    return `<button class="mc-option" onclick="checkMC(${modIdx},${i},${o.correct},this)">
+      <span class="mc-label">${labels[i]}</span>
+      <span class="mc-text">${o.text}</span>
+    </button>`;
+  }).join('');
+  return `
+    <div class="exercise-section">
+      <div class="exercise-header">EJERCICIO DE VERIFICACIÓN</div>
+      <p style="color:var(--text);font-size:0.95rem;margin-bottom:0.5rem;">${question}</p>
+      <div class="mc-options">${optHtml}</div>
+      <div class="exercise-feedback" id="mc-fb-${modIdx}"></div>
+      <button class="btn-show-answer" id="show-ans-${modIdx}" onclick="showAnswer(${modIdx}, '${options.find(o=>o.correct)?.text?.replace(/'/g,"\\'")}')">▶ VER RESPUESTA CORRECTA</button>
+    </div>`;
+}
+
+function renderExerciseFill(modIdx, items) {
+  const rows = items.map((item,i) => `
+    <div class="fill-sentence">${item.sentence}</div>
+  `).join('');
+  return `
+    <div class="exercise-section">
+      <div class="exercise-header">EJERCICIO — COMPLETAR DEFINICIÓN</div>
+      <div class="fill-blank-exercise">
+        <div class="dnd-instruction">► COMPLETA LOS ESPACIOS EN BLANCO CON EL TÉRMINO CORRECTO</div>
+        ${rows}
+        <button class="btn-check-fill" onclick="checkFill(${modIdx})">◆ VERIFICAR RESPUESTAS</button>
+        <div class="exercise-feedback" id="fill-fb-${modIdx}"></div>
+      </div>
+    </div>`;
+}
+
+function renderExerciseDnD(modIdx) {
+  const chips = [
+    {text:'Hypervisor requerido', isVM:true},
+    {text:'Comparte kernel del host', isVM:false},
+    {text:'SO completo por instancia', isVM:true},
+    {text:'Arranque en milisegundos', isVM:false},
+    {text:'Arranque en minutos', isVM:true},
+    {text:'Ultra ligero (MB)', isVM:false},
+    {text:'Alto consumo RAM', isVM:true},
+    {text:'Portabilidad total', isVM:false},
+  ];
+  const shuffled = [...chips].sort(()=>Math.random()-0.5);
+  return `
+    <div class="exercise-section">
+      <div class="exercise-header">EJERCICIO — CLASIFICAR CARACTERÍSTICAS</div>
+      <div class="dnd-exercise">
+        <div class="dnd-instruction">► ARRASTRA CADA CARACTERÍSTICA A SU CATEGORÍA CORRECTA</div>
+        <div style="margin-bottom:1rem;">
+          <div id="dnd-source-${modIdx}" class="dnd-source">
+            ${shuffled.map((c,i)=>`<span class="dnd-chip" draggable="true" data-idx="${i}" data-vm="${c.isVM}" data-text="${c.text}" id="chip-${modIdx}-${i}" ondragstart="dragStart(event)" ontouchstart="touchStart(event)" ontouchend="touchEnd(event)">${c.text}</span>`).join('')}
+          </div>
+        </div>
+        <div class="dnd-areas">
+          <div class="dnd-target vm-zone" id="dnd-vm-${modIdx}" ondragover="allowDrop(event)" ondrop="drop(event,'vm',${modIdx})">
+            <div class="dnd-zone-label">▲ MÁQUINAS VIRTUALES</div>
+          </div>
+          <div class="dnd-target cont-zone" id="dnd-cont-${modIdx}" ondragover="allowDrop(event)" ondrop="drop(event,'cont',${modIdx})">
+            <div class="dnd-zone-label">◆ CONTENEDORES</div>
+          </div>
+        </div>
+        <button class="btn-check-fill" onclick="checkDnD(${modIdx})" style="margin-top:1rem">◆ VERIFICAR CLASIFICACIÓN</button>
+        <div class="exercise-feedback" id="dnd-fb-${modIdx}"></div>
+      </div>
+    </div>`;
+}
+
+function renderChallenges(modIdx) {
+  const challenges = [
+    [
+      {q:'¿Qué significa CI/CD en el contexto DevOps?', a:'CI = Integración Continua (Continuous Integration): automatizar la construcción y prueba del código. CD = Entrega/Despliegue Continuo (Continuous Delivery/Deployment): automatizar el despliegue a producción. Los contenedores son el artefacto que viaja por este pipeline.'},
+      {q:'¿Qué diferencia hay entre "portabilidad" y "consistencia" en contenedores?', a:'Portabilidad: la capacidad de mover el contenedor entre distintos entornos (laptop, AWS, GCP) sin modificaciones. Consistencia: que el comportamiento de la aplicación sea idéntico en todos esos entornos. Son conceptos relacionados pero distintos.'},
+      {q:'¿Podría un entorno sin Docker aún lograr consistencia? ¿Cómo?', a:'Sí, pero con mucho más esfuerzo. Opciones: gestión de configuración con Ansible/Chef/Puppet, máquinas virtuales (pero más pesadas), scripts de instalación reproducibles (pero frágiles). Docker simplifica enormemente este problema.'}
+    ],
+    [
+      {q:'¿Por qué se llama "dependency hell" al problema de las dependencias?', a:'Porque resolver conflictos de dependencias puede ser infernal: actualizar una librería puede romper otra app, instalar versiones múltiples crea conflictos, y los errores son difíciles de diagnosticar. El término refleja la frustración de los equipos antes de los contenedores.'},
+      {q:'¿Qué era LXC y cómo se relaciona con los contenedores actuales?', a:'LXC (Linux Containers) fue la tecnología precursora de Docker. Usaba los mismos primitivos del kernel (namespaces y cgroups) pero era compleja de usar. Docker construyó una capa de abstracción sobre LXC (y luego runc) para hacerla accesible a cualquier desarrollador.'},
+      {q:'Nombra tres herramientas que existían antes de Docker para resolver el problema de entornos.', a:'1) Vagrant: gestión de VMs para desarrollo local. 2) Chef/Puppet/Ansible: gestión de configuración para servidores. 3) VMs manuales con snapshots. 4) Scripts bash de provisioning. Todas eran más complejas y menos portables que Docker.'}
+    ],
+    [
+      {q:'¿Qué son los "namespaces" y "cgroups" en Linux y cómo habilitam los contenedores?', a:'Namespaces: mecanismo del kernel Linux que aísla recursos (PID, red, sistema de archivos, usuarios). Cada contenedor tiene sus propios namespaces, por eso no "ve" los procesos de otros contenedores. cgroups (control groups): limitan y controlan el uso de CPU, memoria y I/O de un proceso. Juntos son la base técnica del aislamiento en contenedores.'},
+      {q:'¿Cuál es la diferencia entre "aislamiento" y "seguridad" en contenedores?', a:'Aislamiento: separación de recursos y procesos entre contenedores. No garantiza seguridad total, ya que comparten el kernel del host. Seguridad: va más allá, incluye perfiles seccomp, AppArmor, no ejecutar como root, escaneo de imágenes por vulnerabilidades. Un contenedor aislado no es automáticamente seguro.'},
+      {q:'Si un contenedor es "una instancia de una imagen", ¿qué pasa con los datos cuando el contenedor se elimina?', a:'Los datos se pierden si no se usa persistencia. Por defecto, el sistema de archivos del contenedor es efímero. La solución son los "volúmenes" de Docker: directorios del host montados dentro del contenedor. Los datos en volúmenes persisten aunque el contenedor se elimine y recree.'}
+    ],
+    [
+      {q:'¿Por qué una VM es preferible a un contenedor para ciertos sistemas legacy?', a:'Los sistemas legacy pueden requerir: un SO específico (ej: Windows Server 2008), drivers de hardware particulares, acceso directo al kernel de una versión específica, o configuraciones de red a nivel de hipervisor. Las VMs virtualizan el hardware completo, permitiendo ejecutar cualquier SO. Los contenedores comparten el kernel del host, limitando las opciones de SO guest.'},
+      {q:'¿Cuántos contenedores puede ejecutar un servidor típico vs VMs?', a:'Un servidor de 32GB RAM podría ejecutar: 3-6 VMs (cada una necesita 4-8GB para su SO). El mismo servidor podría ejecutar 50-200+ contenedores, ya que cada uno usa MB en lugar de GB. Esta diferencia de densidad es clave para la eficiencia de costos en cloud.'},
+      {q:'¿Qué es un hipervisor tipo 1 vs tipo 2 y cuál es más eficiente?', a:'Tipo 1 (bare-metal): corre directamente sobre el hardware sin SO anfitrión. Ejemplos: VMware ESXi, Hyper-V, KVM. Más eficiente. Tipo 2 (hosted): corre sobre un SO anfitrión. Ejemplos: VirtualBox, VMware Workstation. Menos eficiente pero más fácil de usar en laptops de desarrollo.'}
+    ],
+    [
+      {q:'¿Qué es un Dockerfile y cómo se relaciona con una imagen Docker?', a:'Un Dockerfile es un archivo de texto con instrucciones para construir una imagen Docker (FROM, RUN, COPY, CMD, etc.). Es el "código fuente" de la imagen. Al ejecutar "docker build", Docker lee el Dockerfile y crea la imagen capa por capa. Sin Dockerfile, no hay imagen propia; usarías solo imágenes públicas de registries.'},
+      {q:'¿Qué significa "immutable infrastructure" y cómo Docker lo implementa?', a:'Infraestructura inmutable: en lugar de modificar servidores en producción, se reemplaza la instancia con una nueva versión. Con Docker: nunca se modifica un contenedor en ejecución. Si hay un cambio, se construye una nueva imagen (con nuevo tag) y se despliega un nuevo contenedor. El contenedor viejo se descarta.'},
+      {q:'¿Qué es Docker Compose y para qué se usa?', a:'Docker Compose es una herramienta para definir y ejecutar aplicaciones multi-contenedor. Usa un archivo YAML (docker-compose.yml) para configurar todos los servicios (app, base de datos, cache, etc.) y sus relaciones. Con un solo comando ("docker compose up") levanta todo el stack. Ideal para desarrollo local y entornos de testing.'}
+    ],
+    [
+      {q:'¿Qué es una "capa" (layer) en una imagen Docker?', a:'Una imagen Docker está compuesta por capas apiladas, cada una representando una instrucción del Dockerfile (FROM, RUN, COPY, etc.). Las capas son de solo lectura e inmutables. Docker las cachea: si una capa no cambia entre builds, reutiliza la cacheada. Esto hace los builds incrementales mucho más rápidos.'},
+      {q:'¿Por qué es importante que las imágenes Docker sean "ligeras"?', a:'Por tres razones principales: 1) Velocidad de pull/push: imágenes más pequeñas se transfieren más rápido, acelerando el pipeline CI/CD. 2) Superficie de ataque: menos software = menos vulnerabilidades. 3) Costos: en cloud, el almacenamiento de imágenes tiene costo. Las imágenes base mínimas (Alpine Linux ~5MB vs Ubuntu ~70MB) son preferidas.'},
+      {q:'¿Qué diferencia hay entre "docker build" y "docker run"?', a:'"docker build": lee el Dockerfile y crea una imagen Docker (el resultado es una imagen estática en tu registry local). "docker run": toma una imagen existente y crea un contenedor en ejecución a partir de ella (instancia la imagen). Build = crear la plantilla. Run = usar la plantilla para ejecutar algo.'}
+    ],
+    [
+      {q:'¿Qué es un "tag" en el contexto de Docker registries?', a:'Un tag es una etiqueta de versión para una imagen, como git tags. Formato: registro/repositorio:tag. Ejemplo: nginx:1.25, mi-app:v2.3.1, mi-app:latest. "latest" es el tag por defecto si no se especifica (pero no es recomendable en producción porque cambia). Los tags permiten gestionar múltiples versiones de la misma imagen en el mismo repositorio.'},
+      {q:'¿Qué diferencia hay entre un registro público y uno privado?', a:'Público (Docker Hub free): cualquiera puede hacer pull de tus imágenes. Útil para open source o imágenes base públicas. Privado (Docker Hub paid, ECR, ACR, GCR): solo usuarios/equipos autorizados pueden acceder. Obligatorio para código propietario. Los registries corporativos (AWS ECR, Azure ACR) se integran con sistemas de IAM de la nube.'},
+      {q:'¿Qué es "docker pull" vs "docker push"?', a:'"docker pull nombre:tag": descarga una imagen desde un registry al host local. Necesario antes de ejecutar un contenedor si la imagen no está en caché local. "docker push nombre:tag": sube una imagen local al registry. Típicamente lo hace el pipeline CI/CD automáticamente después de un build exitoso. Son las operaciones análogas a "git pull" y "git push".'}
+    ],
+    [
+      {q:'¿Qué es Kubernetes y cómo se relaciona con Docker?', a:'Kubernetes (K8s) es un orquestador de contenedores: automatiza el despliegue, escalado y gestión de aplicaciones en contenedores a gran escala. Docker crea y ejecuta contenedores individuales. Kubernetes los orquesta: decide en qué nodo ejecutarlos, los reinicia si fallan, balancea carga, gestiona secretos, etc. Docker + Kubernetes = la dupla de facto de la industria.'},
+      {q:'¿Por qué las empresas grandes prefieren servicios como EKS o GKE en lugar de Kubernetes propio?', a:'Kubernetes es complejo de operar: actualizaciones del cluster, gestión de certificados, configuración de networking, alta disponibilidad del plano de control. Los servicios gestionados (EKS, GKE, AKS) eliminan este overhead: el proveedor gestiona el plano de control. Las empresas solo gestionan sus workloads. Reducción de carga operacional a cambio de costo y vendor lock-in.'},
+      {q:'¿Cómo Netflix maneja los deploys de sus cientos de microservicios sin interrumpir el servicio?', a:'Netflix usa "rolling deployments" o "blue-green deployments" con contenedores: despliega gradualmente la nueva versión mientras mantiene la anterior activa. Si la nueva versión falla, hace rollback automático a la imagen anterior (el tag anterior en el registry). Los contenedores hacen este proceso rápido: nueva imagen = nuevo contenedor en segundos. Spinnaker (herramienta open source de Netflix) gestiona estos flujos.'}
+    ],
+    [],[],[],[],[],[],[],[],[]
+  ];
+
+  const ch = challenges[modIdx] || [];
+  if (!ch.length) return '';
+
+  return `
+    <div class="exercise-section" style="border-color:rgba(212,160,23,0.3)">
+      <div class="exercise-header" style="color:var(--gold)">⬡ DESAFÍOS DE PROFUNDIZACIÓN</div>
+      <div class="challenge-grid">
+        <div class="challenge-card cadete">
+          <div class="challenge-rank">◆ CADETE</div>
+          <div class="challenge-q">${ch[0]?.q}</div>
+          <button class="btn-challenge" onclick="toggleChallenge('chal-${modIdx}-0')">► REVELAR</button>
+          <div class="challenge-answer" id="chal-${modIdx}-0">${ch[0]?.a}</div>
+        </div>
+        <div class="challenge-card piloto">
+          <div class="challenge-rank">▲ PILOTO</div>
+          <div class="challenge-q">${ch[1]?.q}</div>
+          <button class="btn-challenge" onclick="toggleChallenge('chal-${modIdx}-1')">► REVELAR</button>
+          <div class="challenge-answer" id="chal-${modIdx}-1">${ch[1]?.a}</div>
+        </div>
+        <div class="challenge-card comandante">
+          <div class="challenge-rank">⬡ COMANDANTE</div>
+          <div class="challenge-q">${ch[2]?.q}</div>
+          <button class="btn-challenge" onclick="toggleChallenge('chal-${modIdx}-2')">► REVELAR</button>
+          <div class="challenge-answer" id="chal-${modIdx}-2">${ch[2]?.a}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// QUIZ DATA & RENDER
+// ═══════════════════════════════════════════════════════
+const quizData = [
+  {
+    q: '¿Qué es una imagen Docker?',
+    opts: [
+      'Un servidor virtual con Linux instalado',
+      'Una plantilla de solo lectura que contiene todo lo necesario para ejecutar un contenedor',
+      'Un archivo de configuración para el firewall de Docker',
+      'Un contenedor pausado que espera ser iniciado'
+    ],
+    correct: 1,
+    explanation: 'Una imagen Docker es una plantilla inmutable de solo lectura que contiene el código, dependencias, librerías y configuración necesarios para ejecutar la aplicación. Los contenedores son instancias en ejecución de una imagen.'
+  },
+  {
+    q: '¿Por qué los contenedores son más ligeros que las máquinas virtuales?',
+    opts: [
+      'Porque usan un sistema operativo comprimido con ZIP',
+      'Porque comparten el kernel del sistema operativo anfitrión y no requieren un SO completo interno',
+      'Porque solo pueden ejecutar aplicaciones muy pequeñas',
+      'Porque se almacenan en la memoria RAM en lugar del disco duro'
+    ],
+    correct: 1,
+    explanation: 'Los contenedores comparten el kernel del SO anfitrión (a través de namespaces y cgroups de Linux). Esto significa que no necesitan un sistema operativo completo dentro, a diferencia de las VMs que sí requieren un SO completo por instancia.'
+  },
+  {
+    q: 'Selecciona UN beneficio válido de utilizar Docker en entornos DevOps:',
+    opts: [
+      'Elimina la necesidad de escribir pruebas unitarias',
+      'Requiere que todos los desarrolladores usen el mismo sistema operativo',
+      'Facilita la integración continua (CI/CD) al tener un artefacto de despliegue inmutable y reproducible',
+      'Aumenta automáticamente la velocidad de ejecución del código en un 50%'
+    ],
+    correct: 2,
+    explanation: 'Docker facilita CI/CD porque la imagen es un artefacto inmutable y versionado. El mismo contenedor que pasó las pruebas es exactamente el que se despliega en producción, eliminando las diferencias de entorno.'
+  },
+  {
+    q: '¿Qué problema específico resuelve el aislamiento de dependencias en contenedores?',
+    opts: [
+      'Resuelve los conflictos cuando dos aplicaciones en el mismo servidor necesitan versiones distintas de una misma librería',
+      'Resuelve los problemas de rendimiento de la red en entornos cloud',
+      'Resuelve los errores de compilación en código mal escrito',
+      'Resuelve la falta de memoria RAM en servidores físicos'
+    ],
+    correct: 0,
+    explanation: 'El aislamiento de dependencias resuelve el clásico "dependency hell": App A necesita Python 2.7 y App B necesita Python 3.10 en el mismo servidor. Cada contenedor tiene sus propias dependencias aisladas, sin interferir con los demás.'
+  },
+  {
+    q: '¿Qué componente es el responsable de ejecutar los contenedores Docker?',
+    opts: [
+      'El Docker Hub (registry central)',
+      'El Dockerfile (archivo de instrucciones)',
+      'El Docker Engine (daemon dockerd)',
+      'El Docker Compose (orquestador local)'
+    ],
+    correct: 2,
+    explanation: 'El Docker Engine (o daemon dockerd) es el componente principal que ejecuta y gestiona los contenedores. Es un proceso en segundo plano que escucha comandos del cliente Docker (CLI) y administra el ciclo de vida de los contenedores.'
+  }
+];
+
+function renderQuiz() {
+  state.quizCurrent = 0;
+  state.quizScore = 0;
+  state.quizAnswered = new Array(quizData.length).fill(false);
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  return renderQuizQuestion(0);
+}
+
+function renderQuizQuestion(idx) {
+  if (idx >= quizData.length) {
+    return renderQuizResult();
+  }
+  const q = quizData[idx];
+  const optsHtml = q.opts.map((o,i)=>{
+    const labels=['A','B','C','D'];
+    return `<button class="mc-option" id="quiz-opt-${idx}-${i}" onclick="answerQuiz(${idx},${i})">
+      <span class="mc-label">${labels[i]}</span>
+      <span class="mc-text">${o}</span>
+    </button>`;
+  }).join('');
+
+  return `<div class="quiz-container">
+    <div class="quiz-hud">
+      <div class="quiz-score">PUNTAJE: <span id="quiz-score-display">${state.quizScore}</span>/${quizData.length}</div>
+      <div class="quiz-qnum">PREGUNTA ${idx+1} DE ${quizData.length}</div>
+      <div class="quiz-timer-wrap"><div class="quiz-timer-bar" id="quiz-timer-${idx}"></div></div>
+    </div>
+    <div class="quiz-question">${q.q}</div>
+    <div class="mc-options">${optsHtml}</div>
+    <div class="exercise-feedback" id="quiz-fb-${idx}"></div>
+    <div id="quiz-next-${idx}" style="display:none;margin-top:1rem">
+      <button class="btn-complete" onclick="nextQuizQuestion(${idx+1})"><span>${idx+1 < quizData.length ? '► SIGUIENTE PREGUNTA' : '⬡ VER RESULTADO FINAL'}</span></button>
+    </div>
+  </div>`;
+}
+
+function renderQuizResult() {
+  const pct = Math.round((state.quizScore / quizData.length) * 100);
+  let rank, color, msg, sym;
+  if (pct === 100) { rank='ALMIRANTE'; color='var(--gold)'; msg='Rendimiento excepcional. La Flota de Macross te espera en el puente de mando.'; sym='⬡'; }
+  else if (pct >= 80) { rank='COMANDANTE'; color='var(--cyan)'; msg='Excelente dominio de los conceptos. Listo para el combate en producción.'; sym='◆'; }
+  else if (pct >= 60) { rank='PILOTO'; color='var(--text)'; msg='Buen desempeño. Refuerza algunos conceptos y repite el entrenamiento.'; sym='►'; }
+  else { rank='CADETE'; color='var(--text2)'; msg='Continúa el entrenamiento. Revisa los módulos anteriores antes de volver a intentarlo.'; sym='▲'; }
+
+  document.getElementById('final-badge').style.borderColor = color;
+  document.getElementById('final-badge').style.color = color;
+  document.getElementById('final-badge').innerHTML = `<span class="rank-sym">${sym}</span><span id="final-rank-text">${rank}</span>`;
+  document.getElementById('final-score-big').textContent = `${state.quizScore}/${quizData.length}`;
+  document.getElementById('final-score-big').style.color = color;
+  document.getElementById('final-rank-label').textContent = `RANGO: ${rank}`;
+  document.getElementById('final-rank-label').style.color = color;
+  document.getElementById('final-msg').textContent = msg;
+
+  saveState();
+
+  return `<div class="quiz-result">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:var(--gold);letter-spacing:0.3em;margin-bottom:1rem">■ EVALUACIÓN COMPLETADA ■</div>
+    <div class="result-score-big" style="color:${color}">${state.quizScore}/${quizData.length}</div>
+    <div class="result-rank" style="color:${color}">RANGO OBTENIDO: ${rank}</div>
+    <p class="result-msg">${msg}</p>
+    <div style="margin-bottom:2rem;padding:1rem;background:var(--bg2);border:1px solid rgba(0,180,216,0.2)">
+      <div style="font-family:'Orbitron',sans-serif;font-size:0.65rem;color:var(--cyan);letter-spacing:0.1em;margin-bottom:0.5rem">PRECISIÓN DE COMBATE</div>
+      <div style="height:8px;background:rgba(0,180,216,0.1);border:1px solid rgba(0,180,216,0.2);overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--cyan),${color});transition:width 1s ease"></div>
+      </div>
+      <div style="text-align:right;font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:var(--text2);margin-top:4px">${pct}%</div>
+    </div>
+    <button class="btn-primary" onclick="showFinalScreen()" style="margin:0 auto;display:block"><span>► VER PANTALLA FINAL</span></button>
+  </div>`;
+}
+
+function showFinalScreen() {
+  document.getElementById('screen-app').classList.remove('active');
+  document.getElementById('screen-final').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER MODULE
+// ═══════════════════════════════════════════════════════
+function renderModule(idx) {
+  const mod = modules[idx];
+  const isQuiz = idx === 8;
+  const completeBtnHtml = !isQuiz ? `
+    <button class="btn-complete" id="btn-complete-${idx}" onclick="completeModule(${idx})">
+      <span>► MÓDULO COMPLETADO — CONTINUAR</span>
+    </button>` : '';
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="module-header">
+      <div class="module-number">${mod.number} // ${isQuiz ? 'EVALUACIÓN FINAL' : 'CONTENIDO TEÓRICO'}</div>
+      <h1 class="module-title">${mod.title}</h1>
+    </div>
+    ${mod.render()}
+    ${completeBtnHtml}
+    <div style="height:4rem"></div>
+  `;
+
+  if (isQuiz) startQuizTimer(0);
+}
+
+// ═══════════════════════════════════════════════════════
+// EXERCISE LOGIC
+// ═══════════════════════════════════════════════════════
+function checkMC(modIdx, optIdx, isCorrect, btn) {
+  const allOpts = btn.parentElement.querySelectorAll('.mc-option');
+  allOpts.forEach(o => o.classList.add('disabled'));
+  allOpts.forEach(o => { o.onclick = null; });
+
+  const fb = document.getElementById(`mc-fb-${modIdx}`);
+  const key = `mc-${modIdx}`;
+
+  if (!state.exerciseAttempts[key]) state.exerciseAttempts[key] = 0;
+  state.exerciseAttempts[key]++;
+
+  if (isCorrect) {
+    btn.classList.add('correct');
+    fb.className = 'exercise-feedback show correct-fb';
+    fb.textContent = '✦ CORRECTO — Excelente respuesta, Cadete.';
+  } else {
+    btn.classList.add('wrong');
+    fb.className = 'exercise-feedback show wrong-fb';
+    fb.textContent = '✖ INCORRECTO — Revisa el contenido del módulo e intenta de nuevo.';
+    allOpts.forEach(o => { o.classList.remove('disabled'); o.onclick = function(){checkMC(modIdx, Array.from(allOpts).indexOf(o), o.querySelector('.mc-text').textContent === allOpts[Array.from(allOpts).findIndex((_,i)=>i===modIdx)]?.textContent, o)} });
+    // re-enable correct
+    if (state.exerciseAttempts[key] >= 2) {
+      const showBtn = document.getElementById(`show-ans-${modIdx}`);
+      if (showBtn) showBtn.classList.add('visible');
+    }
+  }
+}
+
+function showAnswer(modIdx, answer) {
+  const fb = document.getElementById(`mc-fb-${modIdx}`);
+  fb.className = 'exercise-feedback show';
+  fb.style.borderColor = 'var(--gold)';
+  fb.style.color = 'var(--gold)';
+  fb.style.background = 'rgba(212,160,23,0.08)';
+  fb.textContent = `► RESPUESTA CORRECTA: ${answer}`;
+}
+
+function checkFill(modIdx) {
+  const inputs = document.querySelectorAll(`.fill-input[data-ans]`);
+  let correct = 0;
+  let total = 0;
+  inputs.forEach(inp => {
+    if (inp.closest('.exercise-section')) {
+      total++;
+      const ans = inp.dataset.ans.toLowerCase().trim();
+      const val = inp.value.toLowerCase().trim()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/\s+/g,' ');
+      const ansNorm = ans.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+      if (val === ansNorm || val.includes(ansNorm) || ansNorm.includes(val)) {
+        inp.classList.add('correct');
+        inp.classList.remove('wrong');
+        correct++;
+      } else {
+        inp.classList.add('wrong');
+        inp.classList.remove('correct');
+      }
+    }
+  });
+  const fb = document.getElementById(`fill-fb-${modIdx}`);
+  if (correct === total) {
+    fb.className = 'exercise-feedback show correct-fb';
+    fb.textContent = `✦ PERFECTO — Todos los conceptos correctos (${correct}/${total})`;
+  } else {
+    fb.className = 'exercise-feedback show wrong-fb';
+    fb.textContent = `✖ ${correct}/${total} correctos. Los campos en rojo necesitan revisión.`;
+  }
+}
+
+// DnD
+let draggedChip = null;
+let touchChip = null;
+
+function dragStart(e) {
+  draggedChip = e.target;
+  e.target.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function allowDrop(e) { e.preventDefault(); }
+
+function drop(e, zone, modIdx) {
+  e.preventDefault();
+  if (!draggedChip) return;
+  draggedChip.classList.remove('dragging');
+  const target = document.getElementById(`dnd-${zone}-${modIdx}`);
+  target.appendChild(draggedChip);
+  draggedChip.classList.remove('placed-vm','placed-cont');
+  draggedChip.classList.add(zone === 'vm' ? 'placed-vm' : 'placed-cont');
+  draggedChip = null;
+}
+
+function touchStart(e) {
+  touchChip = e.target;
+}
+
+function touchEnd(e) {
+  if (!touchChip) return;
+  const touch = e.changedTouches[0];
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  if (!el) return;
+  const zone = el.closest('.dnd-target');
+  if (zone) {
+    zone.appendChild(touchChip);
+    touchChip.classList.remove('placed-vm','placed-cont');
+    if (zone.classList.contains('vm-zone')) touchChip.classList.add('placed-vm');
+    else touchChip.classList.add('placed-cont');
+  }
+  touchChip = null;
+}
+
+function checkDnD(modIdx) {
+  const vmZone = document.getElementById(`dnd-vm-${modIdx}`);
+  const contZone = document.getElementById(`dnd-cont-${modIdx}`);
+  let correct = 0, total = 0;
+
+  [vmZone, contZone].forEach(zone => {
+    const isVM = zone.classList.contains('vm-zone');
+    zone.querySelectorAll('.dnd-chip').forEach(chip => {
+      total++;
+      const chipIsVM = chip.dataset.vm === 'true';
+      if (chipIsVM === isVM) { chip.classList.add('correct-place'); correct++; }
+      else chip.classList.add('wrong-place');
+    });
+  });
+
+  const fb = document.getElementById(`dnd-fb-${modIdx}`);
+  if (correct === total && total > 0) {
+    fb.className = 'exercise-feedback show correct-fb';
+    fb.textContent = `✦ CLASIFICACIÓN PERFECTA — ${correct}/${total} características correctamente asignadas.`;
+  } else {
+    fb.className = 'exercise-feedback show wrong-fb';
+    fb.textContent = `✖ ${correct}/${total} correctos. Las fichas en rojo están mal clasificadas.`;
+  }
+}
+
+function toggleChallenge(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('show');
+}
+
+// ═══════════════════════════════════════════════════════
+// QUIZ LOGIC
+// ═══════════════════════════════════════════════════════
+function startQuizTimer(idx) {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  const bar = document.getElementById(`quiz-timer-${idx}`);
+  if (!bar) return;
+  bar.style.animation = 'none';
+  bar.offsetHeight; // reflow
+  bar.style.animation = `timerAnim 30s linear forwards`;
+
+  let elapsed = 0;
+  state.timerInterval = setInterval(() => {
+    elapsed++;
+    if (elapsed >= 30) {
+      clearInterval(state.timerInterval);
+      autoSkipQuiz(idx);
+    }
+  }, 1000);
+}
+
+function autoSkipQuiz(idx) {
+  if (state.quizAnswered[idx]) return;
+  state.quizAnswered[idx] = true;
+  const allOpts = document.querySelectorAll(`[id^="quiz-opt-${idx}-"]`);
+  allOpts.forEach(o => { o.classList.add('disabled'); o.onclick = null; });
+  const fb = document.getElementById(`quiz-fb-${idx}`);
+  if (fb) {
+    fb.className = 'exercise-feedback show wrong-fb';
+    fb.textContent = '⏱ TIEMPO AGOTADO — ' + quizData[idx].explanation;
+  }
+  const nextBtn = document.getElementById(`quiz-next-${idx}`);
+  if (nextBtn) nextBtn.style.display = 'block';
+}
+
+function answerQuiz(idx, optIdx) {
+  if (state.quizAnswered[idx]) return;
+  clearInterval(state.timerInterval);
+  state.quizAnswered[idx] = true;
+
+  const q = quizData[idx];
+  const allOpts = document.querySelectorAll(`[id^="quiz-opt-${idx}-"]`);
+  allOpts.forEach(o => { o.classList.add('disabled'); o.onclick = null; });
+
+  const chosen = document.getElementById(`quiz-opt-${idx}-${optIdx}`);
+  const fb = document.getElementById(`quiz-fb-${idx}`);
+
+  if (optIdx === q.correct) {
+    state.quizScore++;
+    chosen.classList.add('correct');
+    fb.className = 'exercise-feedback show correct-fb';
+    fb.textContent = '✦ CORRECTO — ' + q.explanation;
+  } else {
+    chosen.classList.add('wrong');
+    document.getElementById(`quiz-opt-${idx}-${q.correct}`)?.classList.add('correct');
+    fb.className = 'exercise-feedback show wrong-fb';
+    fb.textContent = '✖ INCORRECTO — ' + q.explanation;
+  }
+
+  const scoreEl = document.getElementById('quiz-score-display');
+  if (scoreEl) scoreEl.textContent = state.quizScore;
+
+  document.getElementById(`quiz-next-${idx}`).style.display = 'block';
+}
+
+function nextQuizQuestion(nextIdx) {
+  if (nextIdx >= quizData.length) {
+    document.getElementById('main-content').innerHTML = `
+      <div class="module-header">
+        <div class="module-number">SYS-09 // EVALUACIÓN FINAL</div>
+        <h1 class="module-title">Quiz Final de Repaso</h1>
+      </div>
+      ${renderQuizResult()}
+      <div style="height:4rem"></div>
+    `;
+    return;
+  }
+  document.getElementById('main-content').innerHTML = `
+    <div class="module-header">
+      <div class="module-number">SYS-09 // EVALUACIÓN FINAL</div>
+      <h1 class="module-title">Quiz Final de Repaso</h1>
+    </div>
+    ${renderQuizQuestion(nextIdx)}
+    <div style="height:4rem"></div>
+  `;
+  startQuizTimer(nextIdx);
+}
+
+</script>
+</body>
+</html>
